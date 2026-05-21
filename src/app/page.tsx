@@ -232,8 +232,20 @@ export default function AgentPage() {
         }),
       });
 
-      const reader = res.body?.getReader();
-      if (!reader) throw new Error("No reader");
+      let reader: ReadableStreamDefaultReader<Uint8Array>;
+      if (res.body) {
+        reader = res.body.getReader();
+      } else {
+        const text = await res.text();
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode(text));
+            controller.close();
+          },
+        });
+        reader = stream.getReader();
+      }
       const decoder = new TextDecoder();
 
       let streamedText = "";
@@ -337,7 +349,8 @@ export default function AgentPage() {
           }
         }
       }
-    } catch {
+    } catch (err) {
+      console.error("[agent] fetch failed:", err);
       setMessages((prev) => [
         ...prev,
         { role: "assistant", content: "서버 연결에 실패했어요. 다시 시도해주세요.", msgType: "text" },
