@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { API, apiFetch, CLOSET_STORAGE_KEY, toSummary, type ColorItem, type ClothingItem } from "@/lib/api";
 import IntroModal from "@/components/IntroModal";
+import ResumeModal from "@/components/ResumeModal";
 
 interface ThinkingStep {
   step: "perceive" | "decide" | "act";
@@ -41,6 +42,7 @@ export default function AgentPage() {
   const [lastClothing, setLastClothing] = useState<Record<string, unknown> | null>(null);
   // 옷장 저장 후보 (분석 후 사용자가 저장 누르면 옷장에 들어감 — 자동 추가 X)
   const [pendingItem, setPendingItem] = useState<ClothingItem | null>(null);
+  const [resumeTone, setResumeTone] = useState<{ season?: string; analyzedAt?: string } | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
 
@@ -50,6 +52,18 @@ export default function AgentPage() {
     if (savedCloset) {
       try { setClosetMemory(JSON.parse(savedCloset)); } catch { /* ignore */ }
     }
+  }, []);
+
+  // 첫 진입 시 이전 톤 분석이 있으면 "이어가기 vs 새로 시작" 모달 안내
+  useEffect(() => {
+    apiFetch(API.tone.current)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.season) {
+          setResumeTone({ season: d.season, analyzedAt: d.analyzed_at });
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // 초기화: localStorage에서 대화 복원 또는 초기 메시지 설정
@@ -818,6 +832,7 @@ export default function AgentPage() {
         onClose={() => setShowIntro(false)}
         onDemoStart={() => loadDemoSeed()}
       />
+      <ResumeModal tone={resumeTone} />
       {/* Header */}
       <div className="p-4 border-b border-stone-200 bg-white flex items-start justify-between">
         <div>
