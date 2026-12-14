@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 const SEEN_KEY = "palettefit_intro_seen";
+const noopSubscribe = () => () => {};
 
 export default function IntroModal({
   forceOpen = false,
@@ -13,27 +14,24 @@ export default function IntroModal({
   onClose?: () => void;
   onDemoStart?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (forceOpen) {
-      setOpen(true);
-      return;
-    }
-    if (typeof window !== "undefined" && !localStorage.getItem(SEEN_KEY)) {
-      setOpen(true);
-    }
-  }, [forceOpen]);
+  // 서버 렌더에서는 "봤음"으로 간주해 모달을 숨기고, 브라우저에서 localStorage 값을 읽는다.
+  const seen = useSyncExternalStore(
+    noopSubscribe,
+    () => !!localStorage.getItem(SEEN_KEY),
+    () => true,
+  );
+  const [dismissed, setDismissed] = useState(false);
+  const open = forceOpen || (!seen && !dismissed);
 
   const dismiss = () => {
     localStorage.setItem(SEEN_KEY, "1");
-    setOpen(false);
+    setDismissed(true);
     onClose?.();
   };
 
   const startDemo = () => {
     localStorage.setItem(SEEN_KEY, "1");
-    setOpen(false);
+    setDismissed(true);
     onClose?.();
     onDemoStart?.();
   };

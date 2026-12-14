@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 const PROMPTED_KEY = "palettefit_resume_prompted";
+const noopSubscribe = () => () => {};
 
 // localStorage 키들 — 새로 시작 시 모두 비움
 const KEYS_TO_RESET = [
@@ -17,18 +18,18 @@ interface ToneSummary {
 }
 
 export default function ResumeModal({ tone }: { tone: ToneSummary | null }) {
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!tone || !tone.season) return;
-    if (typeof window === "undefined") return;
-    if (sessionStorage.getItem(PROMPTED_KEY)) return;
-    setOpen(true);
-  }, [tone]);
+  // 서버 렌더에서는 "이미 물어봄"으로 간주해 숨기고, 브라우저에서 sessionStorage 값을 읽는다.
+  const prompted = useSyncExternalStore(
+    noopSubscribe,
+    () => !!sessionStorage.getItem(PROMPTED_KEY),
+    () => true,
+  );
+  const [dismissed, setDismissed] = useState(false);
+  const open = !!tone?.season && !prompted && !dismissed;
 
   const resume = () => {
     sessionStorage.setItem(PROMPTED_KEY, "1");
-    setOpen(false);
+    setDismissed(true);
   };
 
   const restart = () => {

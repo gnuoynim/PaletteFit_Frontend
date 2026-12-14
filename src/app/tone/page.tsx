@@ -258,9 +258,6 @@ export default function TonePage() {
           (a, b) => (result.scores![b]?.score || 0) - (result.scores![a]?.score || 0)
         )
       : [];
-    const maxScore = result.scores
-      ? Math.max(...Object.values(result.scores).map((s) => s.score))
-      : 10;
 
     return (
       <div className="p-6">
@@ -488,8 +485,6 @@ export default function TonePage() {
               })}
             </div>
             {(() => {
-              const scores = Object.values(result.qualityScores!);
-              const avg = scores.reduce((sum, s) => sum + s.score, 0) / scores.length;
               const lowItems = (Object.keys(QUALITY_LABELS) as (keyof QualityScores)[])
                 .filter((k) => result.qualityScores![k]?.score <= 2);
               if (lowItems.length === 0) return null;
@@ -652,7 +647,7 @@ export default function TonePage() {
         </p>
 
         <div className="space-y-3">
-          {SEASONS.map((s, i) => (
+          {SEASONS.map((s) => (
             <button
               key={s.season}
               onClick={() => selectSeason(s)}
