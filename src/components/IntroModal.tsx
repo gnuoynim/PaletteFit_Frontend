@@ -39,8 +39,9 @@ export default function IntroModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
-      <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-6 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center">
+      <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl px-6 pt-6 max-h-[90dvh] overflow-y-auto shadow-xl"
+        style={{ paddingBottom: "calc(var(--safe-b) + 24px)" }}>
         {/* Hero */}
         <div className="text-center mb-6">
           <div className="text-4xl mb-2">🎨</div>
@@ -48,8 +49,13 @@ export default function IntroModal({
           <p className="text-sm text-stone-500">퍼스널 톤 진단 + 옷 톤 궁합 + 옷장 매칭</p>
         </div>
 
-        {/* 핵심 흐름 3단계 */}
+        {/* 핵심 흐름 */}
         <div className="space-y-3 mb-6">
+          <FeatureRow
+            icon="🧠"
+            title="스스로 판단하고, 과정을 보여주는 AI"
+            body="사진만 올리면 톤 분석인지 옷 분석인지 AI가 판단해요. 결과를 돌아본 뒤 대안 색·중복 구매 안내까지 알아서 이어가고, 그 이유를 카드로 보여줘요."
+          />
           <FeatureRow
             icon="📸"
             title="얼굴 사진으로 톤 진단"
@@ -73,7 +79,7 @@ export default function IntroModal({
             onClick={startDemo}
             className="w-full py-3 rounded-xl bg-amber-700 text-white font-semibold hover:bg-amber-800 transition-colors"
           >
-            데모 시작 — 샘플 톤 + 옷장으로 바로 보기
+            데모 톤으로 시작 — 얼굴 사진 없이 옷 분석해보기
           </button>
           <button
             onClick={dismiss}
@@ -84,7 +90,7 @@ export default function IntroModal({
         </div>
 
         <p className="text-center text-[11px] text-stone-400 mt-4">
-          데모 모드는 시연용 미리 분석된 데이터입니다.
+          데모 톤은 시연용으로 미리 분석해 둔 여름 쿨톤이에요.
         </p>
       </div>
     </div>

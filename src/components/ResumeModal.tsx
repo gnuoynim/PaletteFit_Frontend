@@ -43,8 +43,9 @@ export default function ResumeModal({ tone }: { tone: ToneSummary | null }) {
   const dateLabel = tone?.analyzedAt ? formatDate(tone.analyzedAt) : null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
-      <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center">
+      <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl px-6 pt-6 max-h-[90dvh] overflow-y-auto shadow-xl"
+        style={{ paddingBottom: "calc(var(--safe-b) + 24px)" }}>
         <div className="text-center mb-5">
           <div className="text-3xl mb-2">👋</div>
           <h2 className="text-xl font-bold text-stone-800 mb-1">다시 오셨네요</h2>

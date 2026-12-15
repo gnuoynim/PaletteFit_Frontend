@@ -1,7 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
-import { API, apiFetch, type ColorItem } from "@/lib/api";
+import { API, apiFetch, CLOSET_STORAGE_KEY, syncClosetToTone, type ColorItem } from "@/lib/api";
+import { resizeImage } from "@/lib/image";
+import { ColorText, colorMapFrom } from "@/components/ColorText";
+import { SEASON_PRESETS } from "@/lib/seasons";
 
 interface ScoreItem {
   score: number;
@@ -69,46 +73,7 @@ const SEASON_EMOJI: Record<string, string> = {
 
 const SEASON_ORDER = ["봄 웜톤", "여름 쿨톤", "가을 웜톤", "겨울 쿨톤"];
 
-const c = (hex: string, name: string): ColorItem => ({ hex, name });
-
-const SEASONS = [
-  {
-    season: "봄 웜톤",
-    undertone: "웜톤",
-    brightness: "라이트",
-    saturation: "클리어",
-    description: "밝고 화사한 따뜻한 톤. 피치, 코랄, 아이보리가 잘 어울려요.",
-    bestColors: [c("#FF9966", "코랄"), c("#FFB347", "살구"), c("#FFDAB9", "피치"), c("#F5C6AA", "라이트살몬"), c("#E8A87C", "웜베이지"), c("#FFE4B5", "버터옐로우")],
-    worstColors: [c("#000000", "블랙"), c("#1C1C1C", "차콜"), c("#4A0E4E", "딥퍼플")],
-  },
-  {
-    season: "여름 쿨톤",
-    undertone: "쿨톤",
-    brightness: "라이트",
-    saturation: "소프트",
-    description: "부드럽고 차분한 시원한 톤. 라벤더, 로즈, 파스텔이 잘 어울려요.",
-    bestColors: [c("#B0C4DE", "소프트블루"), c("#D8BFD8", "소프트모브"), c("#FFB6C1", "베이비핑크"), c("#E6E6FA", "라벤더"), c("#87CEEB", "스카이블루"), c("#DDA0DD", "라이트퍼플")],
-    worstColors: [c("#FF4500", "오렌지레드"), c("#FF6600", "비비드오렌지"), c("#8B4513", "다크브라운")],
-  },
-  {
-    season: "가을 웜톤",
-    undertone: "웜톤",
-    brightness: "딥",
-    saturation: "소프트",
-    description: "깊고 따뜻한 톤. 카키, 머스타드, 테라코타가 잘 어울려요.",
-    bestColors: [c("#CD853F", "카멜"), c("#DAA520", "머스타드"), c("#D2691E", "테라코타"), c("#8B7355", "토프"), c("#BC8F8F", "더스티로즈"), c("#C19A6B", "샌드")],
-    worstColors: [c("#FF69B4", "핫핑크"), c("#00FFFF", "시안"), c("#E6E6FA", "라벤더")],
-  },
-  {
-    season: "겨울 쿨톤",
-    undertone: "쿨톤",
-    brightness: "딥",
-    saturation: "클리어",
-    description: "선명하고 차가운 톤. 블랙, 화이트, 로얄블루가 잘 어울려요.",
-    bestColors: [c("#000000", "블랙"), c("#FFFFFF", "화이트"), c("#4169E1", "로얄블루"), c("#DC143C", "체리레드"), c("#800080", "퍼플"), c("#008080", "틸")],
-    worstColors: [c("#F5DEB3", "휘트베이지"), c("#FFDAB9", "피치"), c("#DAA520", "골든로드")],
-  },
-];
+const SEASONS = SEASON_PRESETS;
 
 export default function TonePage() {
   const [mode, setMode] = useState<"select" | "ai" | null>(null);
@@ -118,6 +83,16 @@ export default function TonePage() {
   const [saved, setSaved] = useState(false);
   const [isAiResult, setIsAiResult] = useState(false);
   const [savedSeason, setSavedSeason] = useState<string | null>(null);
+  // 톤을 저장하면서 옷장 옷 점수도 새 톤으로 다시 매겼을 때 안내
+  const [closetNote, setClosetNote] = useState<string | null>(null);
+  // 저장 전 '옷장 옷 N벌이 다시 매겨져요' 안내용
+  const [closetCount, setClosetCount] = useState(0);
+  useEffect(() => {
+    try {
+      setClosetCount((JSON.parse(localStorage.getItem(CLOSET_STORAGE_KEY) || "[]") as unknown[]).length);
+    } catch { /* ignore */ }
+  }, []);
+  const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // 저장된 톤이 있는지만 확인 (초기 화면에 안내용)
@@ -130,44 +105,24 @@ export default function TonePage() {
       .catch(() => {});
   }, []);
 
-  const resizeImage = (file: File, maxSize = 800): Promise<string> => {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new window.Image();
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          let { width, height } = img;
-          if (width > maxSize || height > maxSize) {
-            if (width > height) {
-              height = (height / width) * maxSize;
-              width = maxSize;
-            } else {
-              width = (width / height) * maxSize;
-              height = maxSize;
-            }
-          }
-          canvas.width = width;
-          canvas.height = height;
-          canvas.getContext("2d")!.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL("image/jpeg", 0.8));
-        };
-        img.src = reader.result as string;
-      };
-      reader.readAsDataURL(file);
-    });
-  };
-
+  const [dragOver, setDragOver] = useState(false);
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const resized = await resizeImage(file);
-    setImage(resized);
+    if (file) loadFile(file);
+  };
+  const loadFile = async (file: File) => {
+    setError(null);
+    try {
+      setImage(await resizeImage(file));
+    } catch (err) {
+      setError((err as Error).message);
+    }
   };
 
   const analyzeTone = async () => {
     if (!image) return;
     setLoading(true);
+    setError(null);
     try {
       const res = await apiFetch(`${API.tone.analyze}`, {
         method: "POST",
@@ -175,26 +130,45 @@ export default function TonePage() {
         body: JSON.stringify({ image }),
       });
       if (!res.ok) {
-        alert("서버 오류가 발생했습니다. 다시 시도해주세요.");
+        setError(
+          res.status === 429
+            ? "분석 요청이 많아요. 1분쯤 뒤에 다시 시도해주세요."
+            : "분석 서버에 문제가 생겼어요. 잠시 후 다시 시도해주세요.",
+        );
         return;
       }
       const data = await res.json();
       if (data.error) {
-        alert(data.message || "분석에 실패했습니다.");
+        setError(data.message || "분석하지 못했어요. 얼굴이 잘 보이는 사진으로 다시 시도해주세요.");
         return;
       }
       if (!data.season || !data.undertone) {
-        alert("분석 결과가 불완전합니다. 얼굴이 잘 보이는 사진으로 다시 시도해주세요.");
+        setError("분석 결과가 불완전해요. 얼굴이 정면으로 잘 보이는 사진으로 다시 시도해주세요.");
         return;
       }
       setResult(data);
       setIsAiResult(true);
-      setSaved(false);
+      // 서버가 분석과 동시에 저장하므로 바로 "저장됨" 상태
+      setSaved(true);
+      setSavedSeason(data.season);
+      await refreshCloset(data.season);
     } catch {
-      alert("분석에 실패했습니다. 백엔드 서버를 확인해주세요.");
+      setError("서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요.");
     } finally {
       setLoading(false);
     }
+  };
+
+  // 톤이 바뀌면 옷장 옷 점수도 새 톤 기준으로 — 옷장 화면에 가기 전에 미리 맞춰 둔다
+  const refreshCloset = async (season: string, key?: string) => {
+    setClosetNote(null);
+    let toneKey = key;
+    if (!toneKey) {
+      const cur = await apiFetch(API.tone.current).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      toneKey = cur?.toneKey;
+    }
+    const synced = await syncClosetToTone(toneKey);
+    if (synced) setClosetNote(`옷장 옷 ${synced.changed}벌도 ${season} 기준으로 다시 매겼어요`);
   };
 
   const selectSeason = async (seasonData: (typeof SEASONS)[number]) => {
@@ -207,22 +181,11 @@ export default function TonePage() {
       bestColors: seasonData.bestColors,
       worstColors: seasonData.worstColors,
     };
+    // 누르자마자 저장하지 않는다 — 톤이 바뀌면 옷장 점수가 전부 다시 매겨지므로 미리 보고 '저장'으로 확정
     setResult(toneData);
     setIsAiResult(false);
-    // 직접 선택 시 자동 저장
-    try {
-      const res = await apiFetch(`${API.tone.update}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(toneData),
-      });
-      if (res.ok) {
-        setSaved(true);
-        setSavedSeason(toneData.season);
-      }
-    } catch {
-      setSaved(false);
-    }
+    setSaved(false);
+    setError(null);
   };
 
   const saveTone = async () => {
@@ -236,9 +199,11 @@ export default function TonePage() {
       if (res.ok) {
         setSaved(true);
         setSavedSeason(result.season);
+        const body = await res.json().catch(() => null);
+        await refreshCloset(result.season, body?.toneKey);
       }
     } catch {
-      alert("저장에 실패했습니다.");
+      setError("저장하지 못했어요. 다시 시도해주세요.");
     }
   };
 
@@ -248,6 +213,7 @@ export default function TonePage() {
     setResult(null);
     setIsAiResult(false);
     setSaved(false);
+    setClosetNote(null);
     if (fileRef.current) fileRef.current.value = "";
   };
 
@@ -260,7 +226,7 @@ export default function TonePage() {
       : [];
 
     return (
-      <div className="p-6">
+      <div className="page">
         <h1 className="text-2xl font-bold mb-1">퍼스널 톤 분석</h1>
         <p className="text-stone-500 text-sm mb-5">
           {saved
@@ -287,7 +253,9 @@ export default function TonePage() {
           <h2 className="text-3xl font-bold text-stone-900 mb-2">
             {result.season}
           </h2>
-          <p className="text-sm text-stone-700">{result.description}</p>
+          <p className="text-sm text-stone-700">
+            <ColorText text={result.description} extra={colorMapFrom(result.bestColors || [], result.worstColors || [])} />
+          </p>
           {result.confidence && isAiResult && (
             <div className="mt-3">
               <span
@@ -531,12 +499,39 @@ export default function TonePage() {
 
         {/* Actions */}
         <div className="mt-6 mb-15 space-y-3">
+          {error && <p className="text-center text-xs text-red-600">{error}</p>}
+          {saved && closetNote && (
+            <p className="text-center text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">🔄 {closetNote}</p>
+          )}
+          {saved && (
+            <div className="grid grid-cols-2 gap-2">
+              <Link href="/closet" className="py-3 rounded-xl bg-amber-700 text-white font-medium text-sm text-center">
+                옷 궁합 보러 가기
+              </Link>
+              <Link href="/" className="py-3 rounded-xl bg-stone-100 text-stone-700 font-medium text-sm text-center">
+                AI에게 물어보기
+              </Link>
+            </div>
+          )}
+          {!saved && closetCount > 0 && result.season !== savedSeason && (
+            <p className="text-center text-xs text-stone-500 leading-relaxed">
+              저장하면 옷장 옷 {closetCount}벌 점수가 {result.season} 기준으로 다시 매겨져요
+            </p>
+          )}
           {!saved && (
             <button
               onClick={saveTone}
               className="w-full py-3 rounded-xl bg-amber-700 text-white font-medium"
             >
               이 톤으로 저장하기
+            </button>
+          )}
+          {!saved && !isAiResult && (
+            <button
+              onClick={() => setResult(null)}
+              className="w-full py-3 rounded-xl bg-stone-100 text-stone-700 text-sm font-medium"
+            >
+              다른 톤 고르기
             </button>
           )}
           {isAiResult && !saved && (
@@ -558,14 +553,31 @@ export default function TonePage() {
   // ─── AI draping mode ───
   if (mode === "ai") {
     return (
-      <div className="p-6">
+      <div className="page">
         <h1 className="text-2xl font-bold mb-1">가상 드레이핑</h1>
         <p className="text-stone-500 text-sm mb-5">
           얼굴 사진에 4계절 컬러를 대보고 AI가 분석해요
         </p>
 
         <div className="space-y-4">
-          <label className="block border-2 border-dashed border-stone-300 rounded-2xl p-8 text-center cursor-pointer hover:border-amber-700 transition-colors">
+          <label
+            className={`block border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-colors ${
+              dragOver ? "border-amber-700 bg-amber-50" : "border-stone-300 hover:border-amber-700"
+            }`}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith("image/"));
+              if (file) loadFile(file);
+              else setError("이미지 파일만 놓을 수 있어요.");
+            }}
+          >
             {image ? (
               <img
                 src={image}
@@ -575,7 +587,7 @@ export default function TonePage() {
             ) : (
               <div>
                 <div className="text-4xl mb-3">📸</div>
-                <p className="text-stone-600 font-medium">사진을 업로드하세요</p>
+                <p className="text-stone-600 font-medium">사진을 업로드하거나 여기로 끌어다 놓으세요</p>
                 <p className="text-stone-400 text-sm mt-1">
                   얼굴이 잘 보이는 정면 사진이 좋아요
                 </p>
@@ -599,6 +611,7 @@ export default function TonePage() {
               <button
                 onClick={() => {
                   setImage(null);
+                  setError(null);
                   if (fileRef.current) fileRef.current.value = "";
                 }}
                 className="flex-1 py-3 rounded-xl border border-stone-300 text-stone-600 font-medium"
@@ -612,6 +625,12 @@ export default function TonePage() {
               >
                 {loading ? "드레이핑 분석 중..." : "드레이핑 시작"}
               </button>
+            </div>
+          )}
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl px-3 py-2.5 leading-relaxed">
+              {error}
             </div>
           )}
 
@@ -640,7 +659,7 @@ export default function TonePage() {
   // ─── Direct selection mode ───
   if (mode === "select") {
     return (
-      <div className="p-6">
+      <div className="page">
         <h1 className="text-2xl font-bold mb-1">퍼스널 톤 선택</h1>
         <p className="text-stone-500 text-sm mb-5">
           나의 퍼스널 컬러 시즌을 선택해주세요
@@ -662,7 +681,7 @@ export default function TonePage() {
                 <div>
                   <h3 className="font-bold text-stone-900">{s.season}</h3>
                   <p className="text-xs text-stone-700 mt-0.5">
-                    {s.description}
+                    <ColorText text={s.description} extra={colorMapFrom(s.bestColors || [])} />
                   </p>
                 </div>
               </div>
@@ -682,7 +701,7 @@ export default function TonePage() {
 
   // ─── Initial choice screen ───
   return (
-    <div className="p-6">
+    <div className="page">
       <h1 className="text-2xl font-bold mb-1">퍼스널 톤 분석</h1>
       <p className="text-stone-500 text-sm mb-6">
         나의 퍼스널 컬러를 설정하면 어울리는 옷을 추천받을 수 있어요

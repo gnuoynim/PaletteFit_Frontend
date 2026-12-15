@@ -27,3 +27,22 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
+
+/* ── 레이아웃 공통 값 ──
+   하단 탭바 높이와 아이폰 홈 바(safe area)를 한곳에서 관리한다.
+   화면·시트·입력창이 모두 이 값을 기준으로 여백을 잡는다. */
+:root {
+  --nav-h: 64px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --nav-total: calc(var(--nav-h) + var(--safe-b));
+}
+
+/* 스크롤되는 일반 화면: 좌우 20px, 위 24px, 아래는 탭바 + 32px 여유 */
+.page {
+  padding: 24px 20px calc(var(--nav-total) + 32px);
+}
+
+/* 바텀 시트 본문: 아래는 홈 바 + 24px 여유 */
+.sheet-pad {
+  padding: 8px 20px calc(var(--safe-b) + 24px);
+}
